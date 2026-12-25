@@ -1,0 +1,9 @@
+.git
+.github
+node_modules
+backend/node_modules
+dist
+vercel-deploy
+*.log
+backend/.env
+backend/.env.*

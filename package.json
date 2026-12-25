@@ -2,15 +2,18 @@
   "name": "church2-platform",
   "version": "1.0.0",
   "description": "Unified Multi-Branch Church Management Platform with AI-Driven Ministry Intelligence",
-  "main": "app.js",
+  "main": "backend/src/index.js",
   "scripts": {
-    "test": "node test.js",
+    "test": "node tests/ai-engine.test.js && node tests/auth-ui.test.js",
+    "test:browser": "node tests/ui-browser-smoke.test.mjs",
+    "test:backend": "npm --prefix backend test",
     "prestart": "node scripts/free-port.mjs",
-    "start": "node server/src/index.js",
+    "start": "node backend/src/index.js",
     "predev": "node scripts/free-port.mjs",
-    "dev": "node --watch server/src/index.js",
+    "dev": "node --watch backend/src/index.js",
     "prebackend": "node scripts/free-port.mjs",
-    "backend": "node server/src/index.js",
+    "backend": "node backend/src/index.js",
+    "sync:member": "node scripts/sync-member-html.mjs",
     "build": "node scripts/build-cf.mjs"
   },
   "keywords": [

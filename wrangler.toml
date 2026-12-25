@@ -1,9 +1,8 @@
 # Cloudflare Pages project configuration (V2 build system).
 #
 # The SPA in dist/ (built by scripts/build-cf.mjs) is served by Pages' static
-# asset pipeline; the Express API runs in Pages Functions
-# (functions/api/[[path]].js) mounted under /api/* and talks to Neon Postgres
-# via the WebSocket driver (@neondatabase/serverless).
+# asset pipeline; the Express API is bundled into dist/_worker.js, mounted
+# under /api/* and talks to Neon Postgres via @neondatabase/serverless.
 #
 # Create the project once (or let the GitHub Action create it on first deploy):
 #   npx wrangler pages project create churchconnect --production-branch main

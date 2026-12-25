@@ -3,7 +3,7 @@
 // Produces dist/ - a self-contained static build of the ChurchConnect SPA plus
 // the Pages config files and the prebuilt API worker:
 //
-//   - SPA assets: index.html, app.js, styles.css, js/, vendor/, icons/, ...
+//   - SPA assets from frontend/, plus the shared ministry engine
 //   - _worker.js: the Express API bundled with esbuild (Cloudflare Pages
 //     advanced mode). The bundle is produced here, on the build machine, so
 //     Wrangler only uploads dist/ and never resolves the server module graph
@@ -12,7 +12,7 @@
 //   - _routes.json: only /api/* invokes the Worker.
 //   - _headers, _redirects for the SPA.
 //
-// The backend sources (server/) are intentionally not copied into dist/ - the
+// The backend sources (backend/) are intentionally not copied into dist/ - the
 // API lives in _worker.js and its secrets live in the Pages project
 // environment, never in the bundle.
 
@@ -24,36 +24,18 @@ import { build as esbuild } from 'esbuild';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = resolve(root, 'dist');
 
-// Everything the SPA needs, relative to the repo root. Deliberately excludes
-// server/, deploy/, vercel-deploy/, docs, workflows and lockfiles.
-const COPY_ITEMS = [
-  'index.html',
-  'member.html',
-  'member-manifest.json',
-  'app.js',
-  'styles.css',
-  'ai-engine.js',
-  'manifest.json',
-  'sw.js',
-  'icon.svg',
-  'js',
-  'vendor',
-  'icons',
-];
+const frontendDir = resolve(root, 'frontend');
+const sharedDir = resolve(root, 'shared');
 
 // 1. Clean slate so stale files never leak into the deployment.
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
-// 2. Copy the SPA assets.
-for (const item of COPY_ITEMS) {
-  const src = resolve(root, item);
-  if (!existsSync(src)) {
-    console.warn('[build-cf] missing source, skipping: ' + item);
-    continue;
-  }
-  cpSync(src, resolve(dist, item), { recursive: true });
-}
+// 2. Copy the complete frontend and the shared browser/server module.
+if (!existsSync(frontendDir)) throw new Error('frontend/ is missing');
+if (!existsSync(sharedDir)) throw new Error('shared/ is missing');
+cpSync(frontendDir, dist, { recursive: true });
+cpSync(sharedDir, resolve(dist, 'shared'), { recursive: true });
 
 // 3. Inject the same-origin marker. js/config.js reads this meta tag and sets
 //    apiBase to window.location.origin, so the SPA talks to the Pages
@@ -97,7 +79,7 @@ writeFileSync(resolve(dist, '_redirects'), '/* /index.html 200\n');
 //    by the Workers runtime under nodejs_compat_v2 (wrangler.toml), so the
 //    output is fully self-contained and deploys with no resolution step.
 await esbuild({
-  entryPoints: [resolve(root, 'server/src/pages-entry.js')],
+  entryPoints: [resolve(root, 'backend/src/pages-entry.js')],
   outfile: resolve(dist, '_worker.js'),
   bundle: true,
   format: 'esm',
@@ -105,7 +87,7 @@ await esbuild({
   mainFields: ['module', 'main'],
   target: 'es2022',
   // Bundle schema.sql as a plain string so the Worker can run the idempotent
-  // schema + core seed on first request (see server/src/db/auto-migrate.js).
+  // schema + core seed on first request (see backend/src/db/auto-migrate.js).
   loader: { '.sql': 'text' },
   // Node builtins stay external: the Workers runtime provides them under
   // nodejs_compat_v2 (wrangler.toml). With platform 'neutral' esbuild does not
@@ -136,4 +118,4 @@ writeFileSync(
   JSON.stringify({ version: 1, include: ['/api/*'], exclude: [] }, null, 2) + '\n'
 );
 
-console.log('[build-cf] OK - wrote dist/ with ' + COPY_ITEMS.length + ' assets + _worker.js + Pages config');
+console.log('[build-cf] OK - wrote dist/ with frontend + shared assets, _worker.js and Pages config');

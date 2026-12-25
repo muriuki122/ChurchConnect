@@ -1,8 +1,8 @@
 
 # Backend
-server/node_modules/
-server/.env
-server/*.log
+backend/node_modules/
+backend/.env
+backend/*.log
 
 # Secrets - never commit environment files
 .env
@@ -28,10 +28,10 @@ dist/
 node_modules/
 
 # Local diagnostic scratch scripts - debugging only, never part of the app
-server/.diag-*.mjs
-server/.probe-*.mjs
-server/.repro-*.mjs
-server/.verify-*.mjs
-server/.check-*.mjs
-server/.tmp-*.mjs
+backend/.diag-*.mjs
+backend/.probe-*.mjs
+backend/.repro-*.mjs
+backend/.verify-*.mjs
+backend/.check-*.mjs
+backend/.tmp-*.mjs
 .diag-*.ps1

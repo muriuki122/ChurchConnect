@@ -63,17 +63,21 @@ jobs:
         if: steps.guard.outputs.ready == 'true'
         run: npm ci
 
-      # Server deps include @neondatabase/serverless, which esbuild bundles
+      # Backend deps include @neondatabase/serverless, which esbuild bundles
       # into dist/_worker.js for the API.
-      - name: Install server dependencies
+      - name: Install backend dependencies
         if: steps.guard.outputs.ready == 'true'
-        working-directory: server
+        working-directory: backend
         run: npm ci
 
       # Don't ship a broken demo: the same suite the CI pipeline runs.
       - name: Run test suite
         if: steps.guard.outputs.ready == 'true'
         run: npm test
+
+      - name: Run backend tests
+        if: steps.guard.outputs.ready == 'true'
+        run: npm run test:backend
 
       - name: Build static SPA
         if: steps.guard.outputs.ready == 'true'

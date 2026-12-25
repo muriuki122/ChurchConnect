@@ -1,11 +1,23 @@
-// Frees port 4000 before the server starts, so `npm start` always lands on the
-// port the frontend expects (js/api.js only enables the API on port 4000).
+// Frees the ports the server may have taken before it starts, so `npm start`
+// always lands on port 4000 - the only local port the frontend treats as
+// same-origin. js/config.js redirects every other local port back to 4000, so a
+// leftover server squatting 4000 keeps serving the old build while the new one
+// sits on 4001, invisible.
+//
+// backend/src/index.js rolls up to the next free port when 4000 is busy, which
+// is how orphans accumulated on 4001, 4002 and beyond. Sweeping the whole
+// candidate range stops them piling up.
 //
 // It only kills a process that is answering /api/health like this server does,
-// so an unrelated program that happens to hold 4000 is left untouched.
+// so an unrelated program that happens to hold one of these ports is left
+// untouched.
 import { execSync } from 'node:child_process';
 
 const PORT = Number(process.env.PORT || 4000);
+// Matches MAX_PORT_JUMPS in backend/src/index.js: the ports a previous start
+// could have rolled up onto.
+const MAX_PORT_JUMPS = 20;
+const PORTS = Array.from({ length: MAX_PORT_JUMPS }, (_, i) => PORT + i);
 
 function pidsListeningOn(port) {
   const pids = new Set();
@@ -30,9 +42,9 @@ function pidsListeningOn(port) {
   return [...pids];
 }
 
-async function ourServerIsUp() {
+async function ourServerIsUp(port) {
   try {
-    const res = await fetch(`http://localhost:${PORT}/api/health`, { signal: AbortSignal.timeout(2500) });
+    const res = await fetch(`http://localhost:${port}/api/health`, { signal: AbortSignal.timeout(1200) });
     if (!res.ok) return false;
     const data = await res.json().catch(() => null);
     return Boolean(data && data.status === 'ok');
@@ -54,26 +66,36 @@ function stop(pid) {
   }
 }
 
-const pids = pidsListeningOn(PORT);
+let stoppedAny = false;
+const foreignPorts = [];
 
-if (pids.length === 0) {
-  console.log(`Port ${PORT} is free.`);
-  process.exit(0);
-}
-
-if (!(await ourServerIsUp())) {
-  console.log(`Port ${PORT} is held by something that is not Church Connect - leaving it alone.`);
-  process.exit(0);
-}
-
-for (const pid of pids) {
-  if (pid === String(process.pid)) continue;
-  if (stop(pid)) {
-    console.log(`Freed port ${PORT}: stopped a previous Church Connect server (PID ${pid}).`);
-  } else {
-    console.log(`Could not stop PID ${pid} on port ${PORT}.`);
+for (const port of PORTS) {
+  const pids = pidsListeningOn(port).filter((pid) => pid !== String(process.pid));
+  if (!pids.length) continue;
+  if (!(await ourServerIsUp(port))) {
+    foreignPorts.push(port);
+    continue;
+  }
+  for (const pid of pids) {
+    if (stop(pid)) {
+      stoppedAny = true;
+      console.log(`Freed port ${port}: stopped a previous Church Connect server (PID ${pid}).`);
+    } else {
+      console.log(`Could not stop PID ${pid} on port ${port}.`);
+    }
   }
 }
 
-// Give the operating system a moment to release the socket before binding.
-await new Promise((done) => setTimeout(done, 500));
+if (stoppedAny) {
+  // Give the operating system a moment to release the sockets before binding.
+  await new Promise((done) => setTimeout(done, 500));
+} else if (!foreignPorts.length) {
+  console.log(`Port ${PORT} is free.`);
+}
+
+if (foreignPorts.length) {
+  console.log(`Port ${foreignPorts.join(', ')} is held by something that is not Church Connect - leaving it alone.`);
+  if (foreignPorts.includes(PORT)) {
+    console.log(`The app only talks to the API on port ${PORT}, so free that one before starting.`);
+  }
+}
